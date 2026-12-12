@@ -117,3 +117,25 @@ async function compteSetup() {
   box.hidden = false;
   box.scrollIntoView({ block: "nearest" });
 }
+
+/* ---------- new version on GitHub: a banner on the home page (checked at most once a day) ---------- */
+const VERSION_APP = "__VERSION_APP__";
+async function verifierMaj() {
+  const plusRecente = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  let der = null;
+  try { der = JSON.parse(localStorage.getItem("chasseur:maj") || "null"); } catch {}
+  if (!der || Date.now() - der.at > 86400000) {
+    try {
+      const j = JSON.parse(await curl("https://api.github.com/repos/Kammy64/chasseur-de-succes-public/releases/latest"));
+      const v = String(j.tag_name || "").replace(/^v/, "");
+      if (/^[\d.]+$/.test(v)) { der = { v, at: Date.now() }; try { localStorage.setItem("chasseur:maj", JSON.stringify(der)); } catch {} }
+    } catch (e) { console.warn("mise à jour", e); }
+  }
+  if (!der?.v || !plusRecente(der.v, VERSION_APP) || document.getElementById("majBox")) return;
+  const lien = "https://github.com/Kammy64/chasseur-de-succes-public/releases/latest/download/Installer-Chasseur-de-Succes.exe";
+  $("#home").prepend(h("div", { class: "banner info", id: "majBox" },
+    h("strong", { text: `🆕 Nouvelle version ${der.v} disponible (tu as la ${VERSION_APP})` }),
+    h("span", { text: "Télécharge l'installateur et lance-le : il met l'appli à jour et garde tous tes guides et tes cases cochées." }),
+    h("div", { class: "row" }, h("a", { class: "btnlink", href: lien, target: "_blank", rel: "noopener" }, "⬇ Télécharger la mise à jour"))));
+}
+setTimeout(() => verifierMaj().catch(() => {}), 3000);

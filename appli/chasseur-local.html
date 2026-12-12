@@ -651,6 +651,15 @@ async function importData(d, remplacer = false) {
   // your own progress and settings stay
   const rec = { ...neuf };
   if (old) for (const k of ["steamList", "steamSync", "progress", "manual", "step", "run", "hideDone"]) if (old[k] !== undefined) rec[k] = old[k];
+  // a new version of the same guide: ticked steps that are still there (same step text) stay ticked
+  if (old?.soluceDone && old.soluce?.chapitres && rec.soluce?.chapitres) {
+    const sig = (e) => e.k === "ach" && e.api ? "ach|" + e.api : `${e.k}|${e.nom || ""}|${(e.zone || e.d || "").slice(0, 80)}`;
+    const avant = new Map();
+    old.soluce.chapitres.forEach((c, ci) => c.etapes.forEach((e, si) => { if (old.soluceDone[`${ci}-${si}`]) avant.set(sig(e), old.soluceDone[`${ci}-${si}`]); }));
+    const done = {};
+    rec.soluce.chapitres.forEach((c, ci) => c.etapes.forEach((e, si) => { const v = avant.get(sig(e)); if (v) done[`${ci}-${si}`] = v; }));
+    if (Object.keys(done).length) rec.soluceDone = done;
+  }
   await saveRec(rec);
   renderSaved();
   await openRec(rec);
@@ -825,11 +834,14 @@ function offreKammy() {
     if ((rec.importe?.le || 0) >= (ia.le || 0) && rec.importe?.par === "Kammy") return;   // this version is the one in use
     if (refusKammy()[rec.key] === ia.le) return;
     const demande = !!demandesIA()[rec.key];
+    const maj = rec.importe?.par === "Kammy";   // the player already uses an older version of this guide
+    const quoi = ia.nb ? ` : ${ia.expliques ?? ia.nb}/${ia.nb} succès expliqués` : "";
     box.replaceChildren(h("div", { class: "banner info" },
-      h("strong", { text: demande ? "🎁 Kammy vous a envoyé le guide que vous avez demandé !" : "🎁 Kammy a préparé un guide pour ce jeu !" }),
-      h("span", { text: "Voulez-vous remplacer votre guide par celui-ci ? (il peut contenir des erreurs)" }),
+      h("strong", { text: maj ? "🔄 Kammy a mis à jour ce guide !" : demande ? "🎁 Kammy vous a envoyé le guide que vous avez demandé !" : "🎁 Kammy a préparé un guide pour ce jeu !" }),
+      h("span", { text: maj ? `Nouvelle version du ${new Date(ia.le).toLocaleDateString("fr-FR")}${quoi}. Tes étapes déjà cochées restent cochées si elles existent toujours.`
+        : "Voulez-vous remplacer votre guide par celui-ci ? (il peut contenir des erreurs)" }),
       h("div", { class: "row" },
-        h("button", { class: "primary", type: "button", onclick: (ev) => biblioImport(ia, ev.currentTarget, BIBLIO_IA, true) }, "📥 Remplacer mon guide"),
+        h("button", { class: "primary", type: "button", onclick: (ev) => biblioImport(ia, ev.currentTarget, BIBLIO_IA, true) }, maj ? "📥 Mettre à jour le guide" : "📥 Remplacer mon guide"),
         h("button", { type: "button", onclick: () => {
           const r = refusKammy(); r[rec.key] = ia.le;
           try { localStorage.setItem("chasseur:refus-kammy", JSON.stringify(r)); } catch {}
@@ -3080,6 +3092,11 @@ async function dlcBoutique(appid) {
 // achievements were lost in « Succès non couverts »)
 function regrouperEnLigne(soluce, succes, etapes) {
   const parApi = new Map(succes.map((s) => [s.api, s]));
+  // an online game (Overwatch, Sea of Thieves): nothing moves, one warning at the top of the walkthrough
+  if (succes.filter((s) => s.online).length > succes.length / 2) {
+    soluce.chapitres[0]?.etapes.unshift({ k: "warn", nom: "Jeu en ligne", d: "La plupart des succès de ce jeu se font en ligne, avec d'autres joueurs : il faut une connexion internet (et parfois un abonnement ou un groupe).", r: false, medias: [] });
+    return;
+  }
   const restes = /^(?:autres succès|succès non couverts|hors guide)/i;
   const groupes = new Map();
   for (const c of soluce.chapitres) {
@@ -3502,6 +3519,28 @@ async function compteSetup() {
   box.hidden = false;
   box.scrollIntoView({ block: "nearest" });
 }
+
+/* ---------- new version on GitHub: a banner on the home page (checked at most once a day) ---------- */
+const VERSION_APP = "4.2";
+async function verifierMaj() {
+  const plusRecente = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  let der = null;
+  try { der = JSON.parse(localStorage.getItem("chasseur:maj") || "null"); } catch {}
+  if (!der || Date.now() - der.at > 86400000) {
+    try {
+      const j = JSON.parse(await curl("https://api.github.com/repos/Kammy64/chasseur-de-succes-public/releases/latest"));
+      const v = String(j.tag_name || "").replace(/^v/, "");
+      if (/^[\d.]+$/.test(v)) { der = { v, at: Date.now() }; try { localStorage.setItem("chasseur:maj", JSON.stringify(der)); } catch {} }
+    } catch (e) { console.warn("mise à jour", e); }
+  }
+  if (!der?.v || !plusRecente(der.v, VERSION_APP) || document.getElementById("majBox")) return;
+  const lien = "https://github.com/Kammy64/chasseur-de-succes-public/releases/latest/download/Installer-Chasseur-de-Succes.exe";
+  $("#home").prepend(h("div", { class: "banner info", id: "majBox" },
+    h("strong", { text: `🆕 Nouvelle version ${der.v} disponible (tu as la ${VERSION_APP})` }),
+    h("span", { text: "Télécharge l'installateur et lance-le : il met l'appli à jour et garde tous tes guides et tes cases cochées." }),
+    h("div", { class: "row" }, h("a", { class: "btnlink", href: lien, target: "_blank", rel: "noopener" }, "⬇ Télécharger la mise à jour"))));
+}
+setTimeout(() => verifierMaj().catch(() => {}), 3000);
 
 //---------------------------------------------------------------------
 //

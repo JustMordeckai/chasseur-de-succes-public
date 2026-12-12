@@ -711,6 +711,11 @@ async function dlcBoutique(appid) {
 // achievements were lost in « Succès non couverts »)
 function regrouperEnLigne(soluce, succes, etapes) {
   const parApi = new Map(succes.map((s) => [s.api, s]));
+  // an online game (Overwatch, Sea of Thieves): nothing moves, one warning at the top of the walkthrough
+  if (succes.filter((s) => s.online).length > succes.length / 2) {
+    soluce.chapitres[0]?.etapes.unshift({ k: "warn", nom: "Jeu en ligne", d: "La plupart des succès de ce jeu se font en ligne, avec d'autres joueurs : il faut une connexion internet (et parfois un abonnement ou un groupe).", r: false, medias: [] });
+    return;
+  }
   const restes = /^(?:autres succès|succès non couverts|hors guide)/i;
   const groupes = new Map();
   for (const c of soluce.chapitres) {
