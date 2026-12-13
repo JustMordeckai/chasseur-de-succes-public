@@ -4,13 +4,13 @@ Appli gratuite pour viser le 100 % des succès Steam : un guide par jeu (ratable
 mise à jour en direct avec tes succès Steam, mini-fenêtre en jeu et suivi sur téléphone.
 
 - **Site et téléchargement :** https://chasseurdesucces.fr
-- **Version :** 4.2 · **télécharger l'appli :** [dernière version](https://github.com/Kammy64/chasseur-de-succes-public/releases/latest) (installateur Windows ou zip)
+- **Version :** 4.3 · **télécharger l'appli :** [dernière version](https://github.com/Kammy64/chasseur-de-succes-public/releases/latest) (installateur Windows ou zip)
 
 ## Ce dépôt
 
 | Dossier | Contenu |
 |---|---|
-| `appli/` | L'appli publique telle qu'elle est distribuée (lancer `Chasseur de Succes.vbs` sous Windows). |
+| `appli/` | L'appli publique telle qu'elle est distribuée (lancée par `Chasseur de Succes.exe` sous Windows). |
 | `sources/` | Le moteur qui assemble les guides sans IA (`moteur-public.js`) et le module « Sur mon téléphone ». |
 | `guides-ia/` | Guides préparés par une IA locale (sur le PC de l'auteur) à partir des guides de la communauté, à la demande des joueurs. Non vérifiés à la main. |
 

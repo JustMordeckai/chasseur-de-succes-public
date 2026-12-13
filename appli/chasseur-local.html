@@ -3521,7 +3521,7 @@ async function compteSetup() {
 }
 
 /* ---------- new version on GitHub: a banner on the home page (checked at most once a day) ---------- */
-const VERSION_APP = "4.2";
+const VERSION_APP = "4.3";
 async function verifierMaj() {
   const plusRecente = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
   let der = null;
