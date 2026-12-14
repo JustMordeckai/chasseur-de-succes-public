@@ -124,9 +124,16 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 $handler = New-Object System.Net.Http.HttpClientHandler
 $handler.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
 $http = New-Object System.Net.Http.HttpClient($handler)
-$http.Timeout = [TimeSpan]::FromSeconds(30)
-$null = $http.DefaultRequestHeaders.TryAddWithoutValidation('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36')
-$null = $http.DefaultRequestHeaders.TryAddWithoutValidation('Accept-Language', 'fr-FR,fr;q=0.9,en;q=0.8')
+# pages and pictures asked by the page: redirects are followed by hand (Get-Bytes) so that every hop is checked again
+$getHandler = New-Object System.Net.Http.HttpClientHandler
+$getHandler.AutomaticDecompression = $handler.AutomaticDecompression
+$getHandler.AllowAutoRedirect = $false
+$httpGet = New-Object System.Net.Http.HttpClient($getHandler)
+foreach ($c in $http, $httpGet) {
+    $c.Timeout = [TimeSpan]::FromSeconds(30)
+    $null = $c.DefaultRequestHeaders.TryAddWithoutValidation('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36')
+    $null = $c.DefaultRequestHeaders.TryAddWithoutValidation('Accept-Language', 'fr-FR,fr;q=0.9,en;q=0.8')
+}
 
 # Only these sites can be fetched through the server
 $Allowed = '^(steamcommunity\.com|api\.steampowered\.com|store\.steampowered\.com|[a-z0-9.-]+\.steamstatic\.com|[a-z0-9.-]+\.steamusercontent\.com|steamcdn-a\.akamaihd\.net|www\.youtube\.com|i\.ytimg\.com|chasseur-de-succes\.netlify\.app|raw\.githubusercontent\.com)$'
@@ -147,9 +154,22 @@ function Test-ImgAllowed([string]$u) {
     } catch { return $false }
 }
 function Get-Bytes([string]$u) {
-    $resp = $http.GetAsync($u).GetAwaiter().GetResult()
-    $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
-    return @{ ok = $resp.IsSuccessStatusCode; bytes = $bytes }
+    # A public page may answer with a redirect to http://127.0.0.1 or to the home network: the address check
+    # made before the request must hold for every hop, so redirects are followed here (5 at most).
+    for ($hop = 0; $hop -le 5; $hop++) {
+        $resp = $httpGet.GetAsync($u).GetAwaiter().GetResult()
+        $code = [int]$resp.StatusCode
+        if ($code -ge 300 -and $code -lt 400 -and $resp.Headers.Location) {
+            $next = (New-Object Uri([Uri]$u, $resp.Headers.Location)).AbsoluteUri
+            $resp.Dispose()
+            if (-not (Test-ImgAllowed $next)) { break }
+            $u = $next
+            continue
+        }
+        $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+        return @{ ok = $resp.IsSuccessStatusCode; bytes = $bytes }
+    }
+    return @{ ok = $false; bytes = [byte[]]@() }
 }
 function Get-Mime([byte[]]$b) {
     if ($b.Length -ge 4 -and $b[0] -eq 0x89 -and $b[1] -eq 0x50) { return 'image/png' }
