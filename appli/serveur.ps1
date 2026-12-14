@@ -506,7 +506,9 @@ function Handle($ctx) {
             $dir = Join-Path $Root "cache\videos\$v"
             New-Item -ItemType Directory -Force $dir | Out-Null
             Remove-Item (Join-Path $dir 'fini.txt') -ErrorAction SilentlyContinue
-            $ps = "& '$(Join-Path $Root 'outils\captures-video.ps1')' -Video '$v' -Temps '$temps' -Dossier '$dir' *> '$(Join-Path $dir 'journal.txt')'; Set-Content '$(Join-Path $dir 'fini.txt')' ok"
+            # paths go between single quotes: a Windows user name like O'Brien must not end the string
+            $q = { param([string]$s) "'" + $s.Replace("'", "''") + "'" }
+            $ps = "& $(& $q (Join-Path $Root 'outils\captures-video.ps1')) -Video '$v' -Temps '$temps' -Dossier $(& $q $dir) *> $(& $q (Join-Path $dir 'journal.txt')); Set-Content $(& $q (Join-Path $dir 'fini.txt')) ok"
             $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($ps))
             Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $enc)
             Send-Text $ctx 200 'ok'
