@@ -293,9 +293,14 @@ function Handle($ctx) {
     if ($path -eq '/obs') {
         Send-Text $ctx 200 ([IO.File]::ReadAllText((Join-Path $Root 'obs\succes-overlay.html'), $Utf8)) 'text/html; charset=utf-8'; return
     }
-    # OBS overlay: only the counter, readable without the token
+    # OBS overlay: only the counter, readable without the token. The overlay page also tries the other ports
+    # (the server may have restarted on another one): those pages may read it, not any website open in the browser.
     if ($path -eq '/api/overlay-etat') {
-        $ctx.Response.Headers['Access-Control-Allow-Origin'] = '*'
+        $origin = [string]$req.Headers['Origin']
+        if ($origin -match '^http://(localhost|127\.0\.0\.1):(877[7-9]|878[0-6])$') {
+            $ctx.Response.Headers['Access-Control-Allow-Origin'] = $origin
+            $ctx.Response.Headers['Vary'] = 'Origin'
+        }
         Send-Text $ctx 200 $script:Overlay 'application/json; charset=utf-8'; return
     }
     if ($path -eq '/chasseur.ico') { Send $ctx 200 ([IO.File]::ReadAllBytes((Join-Path $Root 'chasseur.ico'))) 'image/x-icon' 'max-age=86400'; return }
