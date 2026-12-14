@@ -163,6 +163,13 @@ function Get-Bytes([string]$u) {
             $next = (New-Object Uri([Uri]$u, $resp.Headers.Location)).AbsoluteUri
             $resp.Dispose()
             if (-not (Test-ImgAllowed $next)) { break }
+            # Steam sends some games to their short name (/stats/239030/ -> /stats/PapersPlease?tab=achievements)
+            # and drops ?xml=1 on the way: the page then gets HTML and reads it as a private profile. Keep xml and l.
+            $from = [Uri]$u; $to = [Uri]$next
+            if ($from.Host -eq 'steamcommunity.com' -and $to.Host -eq 'steamcommunity.com' -and $from.Query -match '[?&]xml=1' -and $to.Query -notmatch '[?&]xml=') {
+                $keep = @([regex]::Matches($from.Query, '(?<=[?&])(xml|l)=[^&]*') | ForEach-Object { $_.Value }) -join '&'
+                $next += $(if ($to.Query) { '&' } else { '?' }) + $keep
+            }
             $u = $next
             continue
         }
