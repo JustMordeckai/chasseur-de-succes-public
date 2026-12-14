@@ -84,6 +84,9 @@ function checkGuide(file) {
     const w = `guide.succes[${i}]`;
     if (!isStr(s?.api) || !s.api) { err(file, `${w}.api is missing`); return; }
     if (apis.has(s.api)) err(file, `${w}.api "${s.api}" is duplicated`);
+    // the app lowercases Steam API names when it reads a profile: "RippedOnTheInside" would never be ticked
+    // and the game would show every achievement twice
+    if (s.api !== s.api.toLowerCase()) err(file, `${w}.api "${s.api}" must be lowercase, as the app reads Steam API names`);
     apis.add(s.api);
     if (!isStr(s.nom)) err(file, `${w}.nom must be a string`);
     if (s.etape && etapes.size && !etapes.has(s.etape)) err(file, `${w}.etape "${s.etape}" is not in guide.etapes`);
