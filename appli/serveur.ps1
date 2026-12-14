@@ -281,6 +281,12 @@ function Handle($ctx) {
     $path = $req.Url.AbsolutePath
     if (-not $req.IsLocal -or ($req.Url.Host -ne 'localhost' -and $req.Url.Host -ne '127.0.0.1')) { Send-Text $ctx 403 'interdit'; return }
 
+    # the pages holding the token can't be shown inside another site's frame (a hidden frame + a fake button
+    # would make the player click in the app without knowing it)
+    if ($path -eq '/' -or $path -eq '/mini') {
+        $ctx.Response.Headers['X-Frame-Options'] = 'DENY'
+        $ctx.Response.Headers['Content-Security-Policy'] = "frame-ancestors 'none'"
+    }
     if ($path -eq '/') {
         $html = [IO.File]::ReadAllText((Join-Path $Root 'chasseur-local.html'), $Utf8).Replace('__CHASSEUR_TOKEN__', $Token)
         Send-Text $ctx 200 $html 'text/html; charset=utf-8'; return
