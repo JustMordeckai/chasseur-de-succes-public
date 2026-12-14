@@ -644,7 +644,8 @@ async function importData(d, remplacer = false) {
   if (!d || typeof d !== "object" || !/^(a\d{1,10}|n-[a-z0-9-]{1,70})$/.test(String(d.key)) || !Array.isArray(d.guide?.succes)) { showError("Ce fichier n'est pas un guide du Chasseur de Succès."); return; }
   // a shared guide is someone else's file: lists the guide view walks through must be lists, or it would fail at every opening
   for (const k of ["etapes", "plan", "debut", "sources"]) if (!Array.isArray(d.guide[k])) d.guide[k] = [];
-  d.guide.succes = d.guide.succes.filter((s) => s && typeof s === "object" && typeof s.api === "string" && s.api && s.api !== "__proto__");
+  // achievement ids become keys of plain objects (found, detailDone): "__proto__" or "constructor" would hand back a shared object
+  d.guide.succes = d.guide.succes.filter((s) => s && typeof s === "object" && typeof s.api === "string" && s.api && !(s.api in Object.prototype));
   if (d.soluce != null && (typeof d.soluce !== "object" || !Array.isArray(d.soluce.chapitres) || !d.soluce.chapitres.every((c) => Array.isArray(c?.etapes)))) delete d.soluce;
   const par = d.ia ? "Kammy" : d.partage?.par || "";
   const by = par ? ` (${d.ia ? "envoyé" : "partagé"} par ${par})` : "";
